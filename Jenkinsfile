@@ -4,7 +4,7 @@ pipeline {
     environment {
         IMAGE_NAME = 'my-app'
         IMAGE_TAG = "${BUILD_NUMBER}"
-        MAVEN_OPTS = '-Xmx512m -Xms256m'
+        MAVEN_OPTS = '-Xmx384m -Xms128m'
     }
 
     stages {
