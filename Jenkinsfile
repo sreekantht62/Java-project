@@ -29,11 +29,12 @@ pipeline {
             }
         }
 
-        stage('3. Check AWS CLI') {
+                stage('3. Check AWS CLI') {
             steps {
                 sh '''
                     if ! command -v aws &> /dev/null; then
                         echo "Installing AWS CLI..."
+                        sudo yum install -y unzip curl
                         curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
                         unzip -q awscliv2.zip
                         sudo ./aws/install --update
