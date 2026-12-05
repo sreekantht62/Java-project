@@ -1,8 +1,6 @@
 
-FROM tomcat:10.1-jdk21-temurin
-
-COPY target/*.war /usr/local/tomcat/webapps/ROOT.war
-
+FROM openjdk:17-jdk-slim
+WORKDIR /app
+COPY target/*.jar app.jar
 EXPOSE 8080
-
-CMD ["catalina.sh", "run"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
