@@ -4,6 +4,7 @@ pipeline {
     environment {
         IMAGE_NAME = 'my-app'
         IMAGE_TAG = "${BUILD_NUMBER}"
+        MAVEN_OPTS = '-Xmx512m -Xms256m'
     }
 
     stages {
@@ -19,7 +20,7 @@ pipeline {
         stage('2. Build') {
             steps {
                 echo 'Building with Maven...'
-                sh 'mvn clean package -DskipTests'
+                sh 'mvn clean package -DskipTests -o'
                 sh 'ls -lh target/*.jar'
             }
         }
