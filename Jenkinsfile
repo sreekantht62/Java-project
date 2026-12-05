@@ -2,8 +2,13 @@ pipeline {
     agent any
 
     environment {
-        IMAGE_NAME = 'my-app'
+        GIT_REPO = 'https://github.com/sreekantht62/Java-project.git'
+        AWS_REGION = 'us-east-1'
+        AWS_ACCOUNT_ID = '541819790540'
+        ECR_REPO_NAME = 'test-project1'
+        ECR_REPO_URI = '541819790540.dkr.ecr.us-east-1.amazonaws.com/test-project1'
         IMAGE_TAG = "${BUILD_NUMBER}"
+        IMAGE_URI = "${ECR_REPO_URI}:${IMAGE_TAG}"
         MAVEN_OPTS = '-Xmx384m -Xms128m'
     }
 
@@ -12,8 +17,7 @@ pipeline {
         stage('1. Checkout') {
             steps {
                 echo 'Checking out code from GitHub...'
-                git branch: 'main',
-                    url: 'https://github.com/sreekantht62/Java-project.git'
+                git branch: 'main', url: "${GIT_REPO}"
             }
         }
 
@@ -25,19 +29,51 @@ pipeline {
             }
         }
 
-        stage('3. Docker Build') {
+        stage('3. Check AWS CLI') {
+            steps {
+                sh '''
+                    if ! command -v aws &> /dev/null; then
+                        echo "Installing AWS CLI..."
+                        curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+                        unzip -q awscliv2.zip
+                        sudo ./aws/install --update
+                    fi
+                    aws --version
+                '''
+            }
+        }
+
+        stage('4. Login to AWS ECR') {
+            steps {
+                // Jenkins lo AWS Credentials add chesi, Credentials ID ivvu
+                // Leda EC2 ki IAM Role attach chesi unte idi direct work avuthundi
+                sh '''
+                    aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+                '''
+            }
+        }
+
+        stage('5. Build Docker Image') {
             steps {
                 echo 'Building Docker Image...'
-                sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
-                sh "docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:latest"
+                sh "docker build -t ${IMAGE_URI} ."
+                sh "docker tag ${IMAGE_URI} ${ECR_REPO_URI}:latest"
                 sh 'docker images'
+            }
+        }
+
+        stage('6. Push to ECR') {
+            steps {
+                echo 'Pushing to ECR...'
+                sh "docker push ${IMAGE_URI}"
+                sh "docker push ${ECR_REPO_URI}:latest"
             }
         }
     }
 
     post {
         success {
-            echo 'Stages 1-3 SUCCESS!'
+            echo "SUCCESS! Image pushed to ECR: ${IMAGE_URI}"
         }
         failure {
             echo 'Pipeline FAILED - Check logs'
