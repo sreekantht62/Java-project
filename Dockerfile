@@ -1,6 +1,4 @@
-
-FROM openjdk:17-jdk-slim
-WORKDIR /app
-COPY target/*.jar app.jar
+FROM tomcat:9.0-jdk17
+COPY target/*.war /usr/local/tomcat/webapps/ROOT.war
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+CMD ["catalina.sh", "run"]
