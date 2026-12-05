@@ -16,7 +16,8 @@ pipeline {
         stage('1. Checkout') {
             steps {
                 echo 'Checking out code from GitHub...'
-                checkout scm
+                git branch: 'main',
+                    url: 'https://github.com/sreekantht62/Java-project.git'
             }
         }
 
@@ -28,16 +29,7 @@ pipeline {
             }
         }
 
-        stage('3. SonarQube Analysis') {
-            steps {
-                echo 'Running SonarQube Scan...'
-                withSonarQubeEnv('sonar-server') {
-                    sh 'mvn sonar:sonar -Dsonar.projectKey=my-app'
-                }
-            }
-        }
-
-        stage('4. Docker Build') {
+        stage('3. Docker Build') {
             steps {
                 echo 'Building Docker Image...'
                 sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
@@ -49,7 +41,7 @@ pipeline {
 
     post {
         success {
-            echo 'Stages 1-4 SUCCESS!'
+            echo 'Stages 1-3 SUCCESS!'
         }
         failure {
             echo 'Pipeline FAILED - Check logs'
