@@ -21,7 +21,7 @@ pipeline {
             steps {
                 echo 'Building with Maven...'
                 sh 'mvn clean package -DskipTests -o'
-                sh 'ls -lh target/*.jar'
+                sh 'ls -lh target/*.war'
             }
         }
 
