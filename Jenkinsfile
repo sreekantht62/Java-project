@@ -1,84 +1,62 @@
 pipeline {
     agent any
-
     environment {
         GIT_REPO = 'https://github.com/sreekantht62/Java-project.git'
         AWS_REGION = 'us-east-1'
         AWS_ACCOUNT_ID = '541819790540'
-        ECR_REPO_NAME = 'test-project1'
         ECR_REPO_URI = '541819790540.dkr.ecr.us-east-1.amazonaws.com/test-project1'
         IMAGE_TAG = "${BUILD_NUMBER}"
         IMAGE_URI = "${ECR_REPO_URI}:${IMAGE_TAG}"
         MAVEN_OPTS = '-Xmx384m -Xms128m'
+        SONAR_PROJECT_KEY = 'java-project'
     }
-
     stages {
-
         stage('1. Checkout') {
             steps {
-                echo 'Checking out code from GitHub...'
                 git branch: 'main', url: "${GIT_REPO}"
             }
         }
-
         stage('2. Build') {
             steps {
-                echo 'Building with Maven...'
                 sh 'mvn clean package -DskipTests -o'
                 sh 'ls -lh target/*.war'
             }
         }
-
-                       stage('3. Check AWS CLI') {
+        stage('3. SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar -Dsonar.projectKey=$SONAR_PROJECT_KEY'
+                }
+            }
+        }
+        stage('4. Security Scan - Trivy') {
             steps {
                 sh '''
-                    if ! command -v aws &> /dev/null; then
-                        echo "Installing AWS CLI..."
-                        sudo apt update
-                        sudo apt install -y unzip curl
-                        curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-                        unzip -q awscliv2.zip
-                        sudo ./aws/install --update
+                    if ! command -v trivy &> /dev/null; then
+                        sudo apt-get install -y wget apt-transport-https gnupg lsb-release
+                        wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo gpg --dearmor -o /usr/share/keyrings/trivy.gpg
+                        echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/trivy.list
+                        sudo apt-get update
+                        sudo apt-get install -y trivy
                     fi
-                    aws --version
+                    trivy fs --severity HIGH,CRITICAL .
                 '''
             }
         }
-
-        stage('4. Login to AWS ECR') {
+        stage('5. Docker Build') {
             steps {
-                // Jenkins lo AWS Credentials add chesi, Credentials ID ivvu
-                // Leda EC2 ki IAM Role attach chesi unte idi direct work avuthundi
-                sh '''
-                    aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
-                '''
-            }
-        }
-
-        stage('5. Build Docker Image') {
-            steps {
-                echo 'Building Docker Image...'
                 sh "docker build -t ${IMAGE_URI} ."
                 sh "docker tag ${IMAGE_URI} ${ECR_REPO_URI}:latest"
-                sh 'docker images'
             }
         }
-
         stage('6. Push to ECR') {
             steps {
-                echo 'Pushing to ECR...'
-                sh "docker push ${IMAGE_URI}"
-                sh "docker push ${ECR_REPO_URI}:latest"
+                sh '''
+                    aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+                    docker push ${IMAGE_URI}
+                    docker push ${ECR_REPO_URI}:latest
+                '''
             }
-        }
-    }
-
-    post {
-        success {
-            echo "SUCCESS! Image pushed to ECR: ${IMAGE_URI}"
-        }
-        failure {
-            echo 'Pipeline FAILED - Check logs'
         }
     }
 }
